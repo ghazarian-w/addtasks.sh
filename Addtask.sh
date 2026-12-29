@@ -233,7 +233,7 @@ read_selection() {
 # Asks for the tags of $taskname and stores the result in $tagging.
 tag_current() {
     local cate='' appareil='' location='' partage='' obligation='' temps='' priorite=''
-    local extra='' coins='' selection='' reward='' detail=''
+    local extra='' coins='' selection='' reward='' detail='' cate_tag=''
     tagging=
     taskname=${taskname:-}
 
@@ -339,9 +339,15 @@ tag_current() {
         esac
     done
 
-    # Tags cannot contain spaces: project titles ("Album photo") would
-    # otherwise produce "#Album" followed by a stray word.
-    tagging="#${cate// /_} @Untouched @$appareil @$location @$partage @$obligation ~$temps$priorite$extra$coins"
+    # Marvin resolves #category server-side, and a quoted name keeps its spaces:
+    # unquoted, "#Album photo" would be read as #Album plus a stray word, and an
+    # underscored #Album_photo does not match the project "Album photo".
+    if [[ $cate == *" "* ]]; then
+        cate_tag="#\"$cate\""
+    else
+        cate_tag="#$cate"
+    fi
+    tagging="$cate_tag @Untouched @$appareil @$location @$partage @$obligation ~$temps$priorite$extra$coins"
 }
 
 ### Modes #####################################################################

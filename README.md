@@ -81,7 +81,7 @@ A generated task looks like:
 Payer la facture #Administration @Untouched @AnyComputer @Anywhere @Shareable @Actual ~15 *p1
 ```
 
-* `#Category` — category or project (spaces become `_`)
+* `#Category` — category or project; a name with spaces is quoted (`#"Album photo"`), which is how Marvin resolves it
 * `@Appareil`, `@Lieu`, `@Partage` — device, place, shareability
 * `@Actual` / `@Fancy` — is it really something that must be done
 * `~minutes` — time estimate; `*p1`/`*p2`/`*p3` — priority
