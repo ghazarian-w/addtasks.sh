@@ -1,21 +1,19 @@
 # required.txt — external programs this suite calls.
+# The Marvin desktop app must be running (the scripts start it if it is not) and
+# its local API server enabled in the app's API settings, default port 12082.
 # One command per line; everything after a "#" is a comment.
 # Distro package names (Debian/Ubuntu) are given where they differ.
 
 # --- required ---------------------------------------------------------------
-bash        # 4 or newer: arrays, associative arrays, readarray
-marvin      # the Amazing Marvin CLI (marvin-cli), on PATH
-zenity      # every dialog
-jq          # reads the project list out of the Marvin backup
-xz          # decompresses the newest Marvin backup (package: xz-utils)
+bash           # 4 or newer: arrays, associative arrays, readarray
+marvin         # the Amazing Marvin CLI (marvin-cli), on PATH
+amazingmarvin  # the Marvin desktop app launcher, on PATH
+zenity         # every dialog
+jq             # reads the project list out of the Marvin backup
+xz             # decompresses the newest Marvin backup (package: xz-utils)
 
 # --- required for "Addtask.sh -s" (add the current text selection) ----------
 # One of these is enough:
 xsel
-wl-paste    # package: wl-clipboard, required on Wayland
+wl-paste       # package: wl-clipboard, required on Wayland
 xclip
-
-# --- optional --------------------------------------------------------------
-curl        # connectivity check; falls back to ping, then wget
-ping        # package: iputils-ping
-wget        # package: wget

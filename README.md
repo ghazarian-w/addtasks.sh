@@ -21,9 +21,15 @@ install or keep in sync.
 
 ## Requirements
 
-See `required.txt`. In short: `bash` 4+, the Marvin CLI, `zenity`, `jq` and `xz`
-(the last two only for picking a project, to read the newest Marvin backup), plus
-one clipboard tool for `-s`.
+See `required.txt`. In short: `bash` 4+, the Marvin CLI (`marvin`), the Marvin
+desktop app (`amazingmarvin`), `zenity`, `jq` and `xz` (the last two only for
+picking a project, to read the newest Marvin backup), plus one clipboard tool for
+`-s`.
+
+The scripts talk to the desktop app's **local API server**, so the app has to be
+running with that server enabled (API settings in the app, default
+`http://localhost:12082`). No internet connection is involved — this also works
+with cloud sync disabled.
 
 ## Installation
 
@@ -89,8 +95,9 @@ is left alone, so it can be re-run after deleting the lines that went through.
 
 ### Exit status
 
-`0` success, `1` when `marvin`, `jq`/`xz`, the backup folder or the list file is
-missing, or when at least one item could not be added, `2` bad usage.
+`0` success; `1` when the desktop app does not come up, when `marvin`, `jq`/`xz`,
+the backup folder or the list file is missing, or when at least one item could
+not be added; `2` bad usage.
 
 ## Configuration
 
@@ -100,16 +107,20 @@ environment.
 
 `Addtask.sh`:
 
-| Variable              | Default                                      |
-| --------------------- | -------------------------------------------- |
-| `list_file`           | `~/Sync/Notes/Organisation/todo_list.md`      |
-| `archiveMarvinFolder` | `~/Documents/AmazingMarvinBackups`            |
-| `connectivityUrl`     | `https://duckduckgo.com/`                     |
+| Variable               | Default                                        |
+| ---------------------- | ---------------------------------------------- |
+| `list_file`            | `~/Sync/Notes/Organisation/todo_list.md`        |
+| `archiveMarvinFolder`  | `~/Documents/AmazingMarvinBackups`              |
+| `marvinServerUrl`      | `http://127.0.0.1:12082`                        |
+| `marvinAppCommand`     | `amazingmarvin`                                 |
+| `marvinStartupTimeout` | `30` — seconds to wait after launching the app  |
+| `marvinAutoStart`      | `1` — set to `0` to only report a closed app    |
 
 `AddMangas.sh`: `client`, `createProjects` (set to `0` to stop re-adding the
 project entries), `mangaTags`, and the `mangas` array.
 
-`AddtaskSlam.sh`: `connectivityUrl`.
+`AddtaskSlam.sh`: `marvinServerUrl`, `marvinAppCommand`, `marvinStartupTimeout`,
+`marvinAutoStart`.
 
 ## Notes / design decisions
 
@@ -122,8 +133,12 @@ project entries), `mangaTags`, and the `mangas` array.
   late in the month no longer schedules tasks in the past.
 * **No state outside Marvin.** The scripts read one backup and write nothing:
   no counters, no cache, no lock file, and no hook into the timer.
-* **The connectivity check returns an exit status** (`check_internet || exit 1`)
-  rather than setting a variable that was silently true when empty.
+* **No connectivity check.** The CLI sends everything to the desktop app's local
+  API server, so each script checks that port instead of pinging the internet
+  (`marvin_server_up`, a plain `/dev/tcp` probe, ~40 ms when the app is open).
+  When nothing answers, the app is launched with `amazingmarvin` and the script
+  waits up to `marvinStartupTimeout` seconds for it (`ensure_marvin_running`).
+  Marvin is normally open all day, so the launch path is the exception.
 * Input is not validated: the estimates, notes and day counts are typed by hand
   and passed through to `marvin` as-is.
 

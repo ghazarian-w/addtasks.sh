@@ -12,8 +12,16 @@ set -uo pipefail
 : "${list_file:=$HOME/Sync/Notes/Organisation/todo_list.md}"
 # Where the Marvin CLI drops its backups; only read, newest one wins.
 : "${archiveMarvinFolder:=$HOME/Documents/AmazingMarvinBackups}"
-# Probed by check_internet.
-: "${connectivityUrl:=https://duckduckgo.com/}"
+# Local API server of the Marvin desktop app. It listens on
+# http://localhost:12082 unless the port/host was changed in the app's API
+# settings; the CLI sends everything to it.
+: "${marvinServerUrl:=http://127.0.0.1:12082}"
+# Launcher for the desktop app, run when the server does not answer.
+: "${marvinAppCommand:=amazingmarvin}"
+# Seconds to wait for the app to come up after launching it.
+: "${marvinStartupTimeout:=30}"
+# Set to 0 to only report a closed app instead of starting it.
+: "${marvinAutoStart:=1}"
 # Pause between additions when reusing one set of tags for a whole list.
 readonly sleepBetweenTasks=2
 
@@ -82,28 +90,55 @@ require_list() {
     [[ -r $list_file ]] || die "Task list not found: $list_file"
 }
 
-# Returns 0 when online, non-zero when not. Checks the endpoint the Marvin CLI
-# needs over HTTP first (ICMP is often blocked, ping is not always installed).
-check_internet() {
-    local host=${connectivityUrl#*://}
-    host=${host%%/*}
+# True when something listens on the app's local API port. Cheaper and more
+# accurate than checking the internet: the CLI talks to this server, not to the
+# cloud.
+marvin_server_up() {
+    local rest=${marvinServerUrl#*://}
+    local host=${rest%%[:/]*}
+    local port=${rest##*:}
+    port=${port%%/*}
 
-    printf 'Checking internet connectivity...\n' >&2
+    (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null
+}
 
-    if command -v curl >/dev/null 2>&1 &&
-        curl -fsS --max-time 5 -o /dev/null "$connectivityUrl" 2>/dev/null; then
-        printf 'Connected to the internet.\n' >&2
-        return 0
+# Makes sure the desktop app is running, starting it if needed. Marvin is
+# normally open all day, so the usual path is a single port check.
+ensure_marvin_running() {
+    marvin_server_up && return 0
+
+    if [[ $marvinAutoStart != 1 ]]; then
+        printf 'Amazing Marvin is not running (%s).\n' "$marvinServerUrl" >&2
+        return 1
     fi
-    if command -v ping >/dev/null 2>&1 && ping -q -c 1 -W 2 "$host" >/dev/null 2>&1; then
-        printf 'Connected to the internet.\n' >&2
-        return 0
+    if ! command -v "$marvinAppCommand" >/dev/null 2>&1; then
+        printf '%s: command not found (is the Marvin desktop app installed?).\n' \
+            "$marvinAppCommand" >&2
+        return 1
     fi
 
-    printf 'No internet connection. Please check your network settings.\n' >&2
+    printf 'Amazing Marvin is not running, starting it...\n' >&2
+    if command -v setsid >/dev/null 2>&1; then
+        setsid "$marvinAppCommand" >/dev/null 2>&1 &
+    else
+        nohup "$marvinAppCommand" >/dev/null 2>&1 &
+    fi
+
+    local waited=0
+    while (( waited < marvinStartupTimeout )); do
+        sleep 1
+        waited=$(( waited + 1 ))
+        if marvin_server_up; then
+            printf 'Marvin is up.\n' >&2
+            return 0
+        fi
+    done
+
+    printf 'Marvin did not answer on %s after %ss.\n' \
+        "$marvinServerUrl" "$marvinStartupTimeout" >&2
     command -v zenity >/dev/null 2>&1 &&
         zenity --warning \
-            --text="No internet connection. Please check your network settings." \
+            --text="Amazing Marvin did not start. Open the app and try again." \
             >/dev/null 2>&1
     return 1
 }
@@ -414,7 +449,7 @@ main() {
     esac
 
     # The Marvin CLI cannot work offline even though Marvin itself can.
-    check_internet || exit 1
+    ensure_marvin_running || exit 1
     require_marvin
 
     case "$mode" in
