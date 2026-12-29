@@ -294,11 +294,20 @@ def load_gtk():
 
 
 def _add(container, child):
-    """Gtk.Box/Gtk.ListBox/Gtk.ListBoxRow: append in GTK4, pack_start in GTK3."""
-    if hasattr(container, "append"):
+    """Add a child to any of the containers used here, in GTK 4 or GTK 3.
+
+    The four cases are all real: Gtk.Box appends in GTK4 but packs in GTK3,
+    and a Gtk.ListBoxRow is a Gtk.Bin in GTK3 (add) but takes set_child() in
+    GTK4 — it has neither append() nor pack_start().
+    """
+    if hasattr(container, "append"):        # Gtk.Box, Gtk.ListBox (GTK 4)
         container.append(child)
-    else:
+    elif hasattr(container, "pack_start"):  # Gtk.Box (GTK 3)
         container.pack_start(child, False, False, 0)
+    elif hasattr(container, "set_child"):   # Gtk.ListBoxRow, Gtk.Frame (GTK 4)
+        container.set_child(child)
+    else:                                   # Gtk.ListBox, Gtk.ListBoxRow (GTK 3)
+        container.add(child)
 
 
 def _set_child(widget, child):
