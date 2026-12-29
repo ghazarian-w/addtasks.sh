@@ -14,6 +14,9 @@ python3         # runs TagDialog.py and probes the app's API port (3.8+)
 python3-gi      # PyGObject
 gir1.2-gtk-3.0  # GTK 3 bindings — or gir1.2-gtk-4.0 if your desktop is GTK 4
 
+# --- optional ----------------------------------------------------------------
+timer           # timer.sh on PATH: credited once per added task, see the README
+
 # --- one clipboard tool, required for "Addtask.sh -s" ------------------------
 xsel
 wl-paste        # package: wl-clipboard, for Wayland

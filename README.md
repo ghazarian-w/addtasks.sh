@@ -23,7 +23,8 @@ to adapt — the vocabulary and the automation rules live in `tags.json`.
 
 See `required.txt`. In short: `bash` 4+, the Marvin CLI (`marvin`), the Marvin
 desktop app (`amazingmarvin`) with its local API server enabled, `python3` with
-PyGObject and GTK 3 or 4, and one clipboard tool for `-s`.
+PyGObject and GTK 3 or 4, and one clipboard tool for `-s`. Ideal but optional:
+`timer.sh` installed as `timer`, which is credited for every added task.
 
 No internet connection is involved: the CLI talks to the desktop app's local API
 server (default `http://localhost:12082`), which also works with cloud sync
@@ -133,6 +134,8 @@ environment.
 | `marvinServerGrace`    | `3` — seconds to wait when the app is already open |
 | `marvinStartupTimeout` | `30` — seconds to wait after launching the app  |
 | `marvinAutoStart`      | `1` — set to `0` to only report a closed app    |
+| `timerAddSeconds`      | `60` — seconds earned on the timer per added task; `0` turns it off |
+| `timerAddCommand`      | `timer` — the command used for that credit      |
 
 `TagDialog.py` reads `<script dir>/tags.json` (or `--config`): the category list,
 the tag vocabularies, the labels, the `device → place` implications, the rules,
@@ -143,7 +146,27 @@ default is one line there, and it is the only place those live.
 project entries), `mangaTags`, and the `mangas` array.
 
 `AddtaskSlam.sh`: `marvinServerUrl`, `marvinAppCommand`, `marvinServerGrace`,
-`marvinStartupTimeout`, `marvinAutoStart`.
+`marvinStartupTimeout`, `marvinAutoStart`, `timerAddSeconds`, `timerAddCommand`.
+
+## Earning time on the timer
+
+timer.sh is the countdown of your entertainment allowance, and it only ever goes
+up when you recharge it by hand. Adding tasks is work that earns that time, so
+`Addtask.sh` and `AddtaskSlam.sh` recharge it once for every item `marvin add`
+accepts:
+
+```sh
+timer add-seconds 60        # timerAddSeconds, per added task
+```
+
+One call per added item, in every mode (a `-P` project counts as one too), never
+for something `marvin add` rejected. `timerAddSeconds` sets the amount;
+`0` — or anything that is not a positive integer — turns the credit off, and
+`timerAddCommand` names the command if yours is not on `PATH` as `timer`. The
+credit is best-effort: a missing or failing timer prints a single line and the
+run carries on, and the total is reported when the run ends
+(`Timer credited: +120s.`). `AddMangas.sh` is left out — it adds Virginie's
+tasks, not yours.
 
 ## Notes / design decisions
 

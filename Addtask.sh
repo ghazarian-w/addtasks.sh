@@ -21,6 +21,13 @@ dialog="$scriptDir/TagDialog.py"
 # Pause between additions when reusing one set of tags for a whole list.
 readonly sleepBetweenTasks=2
 
+# Every task actually added earns time on the `timer` balance: the entertainment
+# allowance of timer.sh, which has to be recharged manually. Seconds per added
+# task; 0 turns the credit off.
+: "${timerAddSeconds:=60}"
+# The command used for that credit: `timer add-seconds N`.
+: "${timerAddCommand:=timer}"
+
 ### Helpers ###################################################################
 
 usage() {
@@ -214,6 +221,36 @@ add_one() {
     fi
 }
 
+### Timer #####################################################################
+# timer.sh tracks an entertainment allowance that has to be recharged by hand,
+# and `timer add-seconds N` recharges it (it stops its daemon, edits the balance
+# and restarts it if it was running). Adding a task is what earns the time, so
+# every successful `marvin add` credits it. Never fatal: the timer is a bonus,
+# and a missing or broken one must not fail the run.
+
+timerWarned=0
+
+# Returns 0 when the balance was credited, 1 when the credit is off or failed.
+credit_timer() {
+    [[ $timerAddSeconds =~ ^[1-9][0-9]*$ ]] || return 1
+    if ! command -v "$timerAddCommand" >/dev/null 2>&1; then
+        if (( ! timerWarned )); then
+            printf '%s: command not found; no %ss credit per added task.\n' \
+                "$timerAddCommand" "$timerAddSeconds" >&2
+        fi
+        timerWarned=1
+        return 1
+    fi
+    if "$timerAddCommand" add-seconds "$timerAddSeconds" >/dev/null 2>&1; then
+        return 0
+    fi
+    (( timerWarned )) && return 1
+    timerWarned=1
+    printf 'timer: could not credit %ss (%s add-seconds %s); continuing.\n' \
+        "$timerAddSeconds" "$timerAddCommand" "$timerAddSeconds" >&2
+    return 1
+}
+
 ### Dialog bridge #############################################################
 
 # Runs the dialog and feeds every line it accepts to marvin.
@@ -226,7 +263,7 @@ run_dialog() {
     local mode=$1 target=$2
     shift 2
 
-    local title tagging added=0 failed=0 rc=0 noun=task statusFile
+    local title tagging added=0 failed=0 credits=0 rc=0 noun=task statusFile
     [[ $target == project ]] && noun=project
 
     statusFile=$(mktemp) || die "Could not create a temporary file"
@@ -238,6 +275,7 @@ run_dialog() {
         fi
         if add_one "$target" "$title" "$tagging"; then
             added=$(( added + 1 ))
+            credit_timer && credits=$(( credits + 1 ))
         else
             printf 'Failed to add: %s\n' "$title" >&2
             failed=$(( failed + 1 ))
@@ -249,6 +287,10 @@ run_dialog() {
     rm -f -- "$statusFile"
     if (( added + failed > 0 )); then
         printf 'Added %d %s(s), %d failure(s).\n' "$added" "$noun" "$failed" >&2
+    fi
+    if (( credits > 0 )); then
+        printf 'Timer credited: +%ss.\n' \
+            "$(( credits * timerAddSeconds ))" >&2
     fi
 
     (( rc == 0 )) || return 1

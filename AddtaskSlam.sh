@@ -22,6 +22,13 @@ set -uo pipefail
 # Set to 0 to never launch the app.
 : "${marvinAutoStart:=1}"
 
+# Every task actually added earns time on the `timer` balance (timer.sh: the
+# entertainment allowance you have to recharge by hand). Seconds per added
+# task; 0 turns the credit off.
+: "${timerAddSeconds:=60}"
+# The command used for that credit: `timer add-seconds N`.
+: "${timerAddCommand:=timer}"
+
 # "host:port" the CLI would talk to: $marvinServerUrl, or its config file.
 marvin_server_address() {
     if [[ -n $marvinServerUrl ]]; then
@@ -187,6 +194,34 @@ nth_weekday() {
     return 1
 }
 
+### Timer #####################################################################
+# `timer add-seconds N` recharges the entertainment balance of timer.sh (it
+# stops its daemon, edits the balance and restarts it if it was running).
+# Never fatal: a missing or broken timer must not fail the run.
+
+timerWarned=0
+
+# Returns 0 when the balance was credited, 1 when the credit is off or failed.
+credit_timer() {
+    [[ $timerAddSeconds =~ ^[1-9][0-9]*$ ]] || return 1
+    if ! command -v "$timerAddCommand" >/dev/null 2>&1; then
+        if (( ! timerWarned )); then
+            printf '%s: command not found; no %ss credit per added task.\n' \
+                "$timerAddCommand" "$timerAddSeconds" >&2
+        fi
+        timerWarned=1
+        return 1
+    fi
+    if "$timerAddCommand" add-seconds "$timerAddSeconds" >/dev/null 2>&1; then
+        return 0
+    fi
+    (( timerWarned )) && return 1
+    timerWarned=1
+    printf 'timer: could not credit %ss (%s add-seconds %s); continuing.\n' \
+        "$timerAddSeconds" "$timerAddCommand" "$timerAddSeconds" >&2
+    return 1
+}
+
 main() {
     local zone lab
 
@@ -195,11 +230,23 @@ main() {
 
     ensure_marvin_running
 
-    local failed=0
-    marvin add "Aller à la zone Slam #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$zone" ||
-        { printf 'Failed to add the zone Slam task.\n' >&2; failed=1; }
-    marvin add "Aller au Lab' #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$lab" ||
-        { printf "Failed to add the Lab' task.\n" >&2; failed=1; }
+    local failed=0 credits=0
+    if marvin add "Aller à la zone Slam #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$zone"; then
+        credit_timer && credits=$(( credits + 1 ))
+    else
+        printf 'Failed to add the zone Slam task.\n' >&2
+        failed=1
+    fi
+    if marvin add "Aller au Lab' #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$lab"; then
+        credit_timer && credits=$(( credits + 1 ))
+    else
+        printf "Failed to add the Lab' task.\n" >&2
+        failed=1
+    fi
+    if (( credits > 0 )); then
+        printf 'Timer credited: +%ss.\n' \
+            "$(( credits * timerAddSeconds ))" >&2
+    fi
     (( failed == 0 ))
 }
 
