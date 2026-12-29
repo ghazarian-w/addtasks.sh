@@ -6,9 +6,33 @@
 
 set -uo pipefail
 
-scriptDir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=SharedFunctions
-source "$scriptDir/SharedFunctions"
+# Probed by check_internet; overridable from the environment.
+: "${connectivityUrl:=https://duckduckgo.com/}"
+
+# Returns 0 when online, non-zero when not.
+check_internet() {
+    local host=${connectivityUrl#*://}
+    host=${host%%/*}
+
+    printf 'Checking internet connectivity...\n' >&2
+
+    if command -v curl >/dev/null 2>&1 &&
+        curl -fsS --max-time 5 -o /dev/null "$connectivityUrl" 2>/dev/null; then
+        printf 'Connected to the internet.\n' >&2
+        return 0
+    fi
+    if command -v ping >/dev/null 2>&1 && ping -q -c 1 -W 2 "$host" >/dev/null 2>&1; then
+        printf 'Connected to the internet.\n' >&2
+        return 0
+    fi
+
+    printf 'No internet connection. Please check your network settings.\n' >&2
+    command -v zenity >/dev/null 2>&1 &&
+        zenity --warning \
+            --text="No internet connection. Please check your network settings." \
+            >/dev/null 2>&1
+    return 1
+}
 
 # Weekday number as used by `date +%u` (Monday = 1 .. Sunday = 7). Spelled out
 # so the result does not depend on the locale or on date's fuzzy parsing, which

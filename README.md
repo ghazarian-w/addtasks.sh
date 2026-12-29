@@ -6,31 +6,24 @@ consistently.
 
 Everything is written for one person's workflow: the tag vocabulary, the
 project names and the French prompts are personal. The code, though, is
-straightforward to adapt.
+straightforward to adapt. Each script is self-contained — no shared library to
+install or keep in sync.
 
 ## What's here
 
-| File              | Purpose                                                                   |
-| ----------------- | ------------------------------------------------------------------------- |
-| `Addtask.sh`      | Interactive tag wizard; can also consume a list file or the text selection |
-| `AddtaskSlam.sh`  | Adds the two recurring Slam sessions (zone Slam + Lab')                    |
-| `AddMangas.sh`    | Creates one project and N volume tasks per manga                          |
-| `SharedFunctions` | Sourced configuration and helpers shared by the scripts above             |
-| `LICENSE`         | CC0 1.0 Universal (public domain)                                         |
+| File             | Purpose                                                                    |
+| ---------------- | -------------------------------------------------------------------------- |
+| `Addtask.sh`     | Interactive tag wizard; can also consume a list file or the text selection  |
+| `AddtaskSlam.sh` | Adds the two recurring Slam sessions (zone Slam + Lab')                     |
+| `AddMangas.sh`   | Creates one project and N volume tasks per manga                           |
+| `required.txt`   | External programs the scripts call                                          |
+| `LICENSE`        | CC0 1.0 Universal (public domain)                                          |
 
 ## Requirements
 
-* `bash` 4+
-* [Marvin CLI](https://github.com/amazingmarvin/marvin-cli) (`marvin`) on `PATH`
-* `zenity` (GTK dialogs)
-* `jq` and `xz` — only needed when picking a project, to read the latest Marvin
-  backup
-* a clipboard tool for `-s`: `xsel`, `wl-clipboard` or `xclip`
-* `curl` or `ping` for the connectivity check
-
-Optional, for the timer integration in `SharedFunctions`: `timer.sh`, and
-`whatbindkeyisused.sh` for `get_keybind`. Both are queried lazily, so a missing
-one no longer breaks a shell that sources the file.
+See `required.txt`. In short: `bash` 4+, the Marvin CLI, `zenity`, `jq` and `xz`
+(the last two only for picking a project, to read the newest Marvin backup), plus
+one clipboard tool for `-s`.
 
 ## Installation
 
@@ -42,10 +35,6 @@ ln -s "$PWD/Addtask.sh"     ~/bin/addtask
 ln -s "$PWD/AddtaskSlam.sh" ~/bin/addtask-slam
 ln -s "$PWD/AddMangas.sh"   ~/bin/addmangas
 ```
-
-The scripts locate `SharedFunctions` next to themselves
-(`$(dirname "${BASH_SOURCE[0]}")`), so symlinked or sourced copies work and the
-repository is the only place the code lives.
 
 ## Usage
 
@@ -75,10 +64,10 @@ and then any number of extras (reward, `+today`, `+tomorrow`, `+Nd`, a note,
 
 Some answers imply others: `Pride`/`Despair` mean `@Maison`, `Vanity`/`Greed`
 mean `@Anywhere`, and several categories preset the whole tag set — see
-`categoryRules` in `Addtask.sh` (`Organisation`, `Onglets`, `Scripting`,
-`Recherches`, `Articles`, `Slam`, `Boulot`, `Administration`, `Bricolage`,
-`Menage`, `Graphisme`). The table is the only place those rules live now; adding
-one is a single line.
+`categoryRules` at the top of `Addtask.sh` (`Organisation`, `Onglets`,
+`Scripting`, `Recherches`, `Articles`, `Slam`, `Boulot`, `Administration`,
+`Bricolage`, `Menage`, `Graphisme`). The table is the only place those rules
+live; adding one is a single line.
 
 A generated task looks like:
 
@@ -105,31 +94,27 @@ missing, or when at least one item could not be added, `2` bad usage.
 
 ## Configuration
 
-All settings live in `SharedFunctions` and every one of them can be overridden
-from the environment or from the calling session, because they are assigned
-with `: "${name:=default}"`:
+There is no configuration file: the handful of settings sit in the configuration
+block at the top of the script that uses them and can be overridden from the
+environment.
 
-| Variable              | Default                                          |
-| --------------------- | ------------------------------------------------ |
-| `list_file`           | `~/Sync/Notes/Organisation/todo_list.md`          |
-| `archiveMarvinFolder` | `~/Documents/AmazingMarvinBackups`                |
-| `RFo`, `SFo`          | `${XDG_STATE_HOME:-~/.local/state}/addtasks`      |
-| `countFile`           | `$RFo/count`                                      |
-| `tempCount`           | `$RFo/tempcount`                                  |
-| `timerLog`            | `$RFo/timers.log`                                 |
-| `reserveCount`        | `$SFo/reservecount`                               |
-| `connectivityUrl`     | `https://duckduckgo.com/`                         |
-| `freq`                | `5` (timer tick, seconds)                         |
-| `zenitySmall` … `zenityFS` | dialog geometry, mirroring the `*_opts` arrays |
+`Addtask.sh`:
 
-`RFo`/`SFo` are the runtime/sync folders, normally exported by the user's
-session. With no session defining them the scripts fall back to the state
-directory above instead of the old `/count` and `/reservecount` paths.
+| Variable              | Default                                      |
+| --------------------- | -------------------------------------------- |
+| `list_file`           | `~/Sync/Notes/Organisation/todo_list.md`      |
+| `archiveMarvinFolder` | `~/Documents/AmazingMarvinBackups`            |
+| `tempCount`           | `~/.local/state/addtasks/tempcount`           |
+| `connectivityUrl`     | `https://duckduckgo.com/`                     |
 
-`SharedFunctions` is safe to source more than once, exports nothing (so nothing
-leaks into `marvin` or other child processes), and reads the timer counters on
-demand through `time_count`, `time_temp`, `time_reserve` and
-`time_reserve_hours` rather than caching them.
+`tempCount` is the counter file the separate timer script reads to award earned
+time; `Addtask.sh` only ever appends to it, so point it at whatever your timer
+uses.
+
+`AddMangas.sh`: `client`, `createProjects` (set to `0` to stop re-adding the
+project entries), `mangaTags`, and the `mangas` array.
+
+`AddtaskSlam.sh`: `connectivityUrl`.
 
 ## Notes / design decisions
 
@@ -141,11 +126,10 @@ demand through `time_count`, `time_temp`, `time_reserve` and
 * **Once a date has passed, the Slam sessions move to the next month**, so a run
   late in the month no longer schedules tasks in the past.
 * **The timer is only credited for tasks Marvin actually accepted** (`marvin add`
-  exit status), and `+1` is computed from the file on disk, not from a value
+  exit status), and the counter is read from disk each time instead of being
   cached at startup.
-* **The connectivity check returns an exit status** (`check_internet || exit 1`).
-  It still sets `connected` for old callers, but testing `if $connected` was
-  silently true when the variable was empty.
+* **The connectivity check returns an exit status** (`check_internet || exit 1`)
+  rather than setting a variable that was silently true when empty.
 * Input is not validated: the estimates, notes and day counts are typed by hand
   and passed through to `marvin` as-is.
 

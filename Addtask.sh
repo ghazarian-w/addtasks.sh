@@ -5,14 +5,27 @@
 
 set -uo pipefail
 
-scriptDir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=SharedFunctions
-source "$scriptDir/SharedFunctions"
+### Configuration #############################################################
+# Each of these can be overridden from the environment.
 
-# Reward credited to the timer for every task actually created.
+# One task per line for the list modes.
+: "${list_file:=$HOME/Sync/Notes/Organisation/todo_list.md}"
+# Where the Marvin CLI drops its backups; only read, newest one wins.
+: "${archiveMarvinFolder:=$HOME/Documents/AmazingMarvinBackups}"
+# Probed by check_internet.
+: "${connectivityUrl:=https://duckduckgo.com/}"
+# Counter file the timer reads to award earned time. Points are added here, the
+# timer itself lives elsewhere.
+: "${tempCount:=$HOME/.local/state/addtasks/tempcount}"
+
+# Points credited per task actually created.
 readonly scoreTask=60
 # Pause between additions when reusing one set of tags for a whole list.
 readonly sleepBetweenTasks=2
+
+### Zenity geometry ###########################################################
+zenitySmall=(--height 500 --width 400)
+zenityTall=(--height 2000)
 
 ### Tag vocabulary ############################################################
 categories=( "Inbox" "Ordinateur" "Onglets" "Scripting" "Programming" "Installations" "Fichiers" "Recherches" "Organisation" "Menage" "Achats" "Administration" "Soin" "Boulot" "Bricolage" "Hobbys" "Slam" "Game_design" "Graphisme" "Articles" "Pyrotechnie" "Jeux_Videos" "Chanson" "Mangas" "Biblio" "Social" "Vente")
@@ -73,6 +86,41 @@ require_marvin() {
 
 require_list() {
     [[ -r $list_file ]] || die "Task list not found: $list_file"
+}
+
+# Returns 0 when online, non-zero when not. Checks the endpoint the Marvin CLI
+# needs over HTTP first (ICMP is often blocked, ping is not always installed).
+check_internet() {
+    local host=${connectivityUrl#*://}
+    host=${host%%/*}
+
+    printf 'Checking internet connectivity...\n' >&2
+
+    if command -v curl >/dev/null 2>&1 &&
+        curl -fsS --max-time 5 -o /dev/null "$connectivityUrl" 2>/dev/null; then
+        printf 'Connected to the internet.\n' >&2
+        return 0
+    fi
+    if command -v ping >/dev/null 2>&1 && ping -q -c 1 -W 2 "$host" >/dev/null 2>&1; then
+        printf 'Connected to the internet.\n' >&2
+        return 0
+    fi
+
+    printf 'No internet connection. Please check your network settings.\n' >&2
+    command -v zenity >/dev/null 2>&1 &&
+        zenity --warning \
+            --text="No internet connection. Please check your network settings." \
+            >/dev/null 2>&1
+    return 1
+}
+
+# Credits points to the timer's counter, read from disk every time.
+addToTemp() {
+    local points=0
+    [[ -r $tempCount ]] && points=$(<"$tempCount")
+    [[ $points =~ ^-?[0-9]+$ ]] || points=0
+    mkdir -p -- "$(dirname -- "$tempCount")" 2>/dev/null || true
+    printf '%s\n' "$(( points + ${1:-0} ))" >"$tempCount"
 }
 
 # Feeds a substitution into $categoryRules. Fields left empty keep whatever the
@@ -173,13 +221,13 @@ tag_current() {
     taskname=${taskname:-}
 
     cate=$(zenity --list --title "Category" --text "$taskname" --column "" \
-        "${categories[@]}" "Projet" "${zenityTall_opts[@]}")
+        "${categories[@]}" "Projet" "${zenityTall[@]}")
     abort_if_cancelled "$cate"
 
     if [[ $cate == "Projet" ]]; then
         load_projects || die "Could not load the project list."
         cate=$(zenity --list --title "Category" --text "$taskname" --column "" \
-            "${projects[@]}" "${zenityTall_opts[@]}")
+            "${projects[@]}" "${zenityTall[@]}")
         abort_if_cancelled "$cate"
     fi
 
@@ -187,7 +235,7 @@ tag_current() {
 
     if [[ -z $appareil ]]; then
         appareil=$(zenity --list --title "Appareil" --text "$taskname" --column "" \
-            "${devices[@]}" "${zenitySmall_opts[@]}")
+            "${devices[@]}" "${zenitySmall[@]}")
         abort_if_cancelled "$appareil"
     fi
     # The device usually implies the location.
@@ -198,13 +246,13 @@ tag_current() {
 
     if [[ -z $location ]]; then
         location=$(zenity --list --title "Location" --text "$taskname" --column "" \
-            "${places[@]}" "${zenitySmall_opts[@]}")
+            "${places[@]}" "${zenitySmall[@]}")
         abort_if_cancelled "$location"
     fi
 
     if [[ -z $partage ]]; then
         partage=$(zenity --list --title "Partage" --text "$taskname" --column "" \
-            "${shares[@]}" "${zenitySmall_opts[@]}")
+            "${shares[@]}" "${zenitySmall[@]}")
         abort_if_cancelled "$partage"
     fi
     [[ $partage == "Depending" ]] && extra+=" @Delayed"
@@ -213,7 +261,7 @@ tag_current() {
         obligation=$(zenity --list \
             --title="Est-ce que c'est quelque chose qui doit vraiment être fait ? Pas juste une ambition ou une idée qui m'a frappé." \
             --text "$taskname" --column "Returns" --column "" --hide-column=1 \
-            "Actual" "Oui" "Fancy" "Non" "${zenitySmall_opts[@]}")
+            "Actual" "Oui" "Fancy" "Non" "${zenitySmall[@]}")
         abort_if_cancelled "$obligation"
     fi
 
@@ -226,7 +274,7 @@ tag_current() {
         priorite=$(zenity --list --title "Urgence" --text "$taskname" \
             --column "Returns" --column "" --hide-column=1 \
             " *p1" "ASAP" " *p2" "Si possible" " *p3" "Peut attendre" \
-            " " "Pas le feu au lac" "${zenitySmall_opts[@]}")
+            " " "Pas le feu au lac" "${zenitySmall[@]}")
         abort_if_cancelled "$priorite"
     fi
 
@@ -235,7 +283,7 @@ tag_current() {
         selection=$(zenity --list --title "En plus" --text "$taskname" --column "" \
             "Rien" "Récompense particulière" "Ajouter à la liste du jour" \
             "Ajouter pour demain" "Ajouter pour plus tard" "SuperImportant" \
-            "Excluded" "Delayed" "Done" "Avec une note" "${zenityTall_opts[@]}")
+            "Excluded" "Delayed" "Done" "Avec une note" "${zenityTall[@]}")
         case "$selection" in
             "" | "Rien")
                 break

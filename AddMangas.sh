@@ -4,10 +4,6 @@
 
 set -uo pipefail
 
-scriptDir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=SharedFunctions
-source "$scriptDir/SharedFunctions"
-
 client=Virginie
 # A second run re-adds the project entries; set to 0 to only add volumes.
 createProjects=1
