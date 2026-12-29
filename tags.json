@@ -1,46 +1,145 @@
 {
-  "$comment": "Vocabulary and automation rules for TagDialog.py. One place to add a category, a tag or a rule.",
-
+  "$comment": "Vocabulary, defaults and automation rules for TagDialog.py. One place to add a category, a tag, a default or a rule.",
   "categories": [
-    "Inbox", "Ordinateur", "Onglets", "Scripting", "Programming",
-    "Installations", "Fichiers", "Recherches", "Organisation", "Menage",
-    "Achats", "Administration", "Soin", "Boulot", "Bricolage", "Hobbys",
-    "Slam", "Game_design", "Graphisme", "Articles", "Pyrotechnie",
-    "Jeux_Videos", "Chanson", "Mangas", "Biblio", "Social", "Vente"
+    "Inbox",
+    "Ordinateur",
+    "Onglets",
+    "Scripting",
+    "Programming",
+    "Installations",
+    "Fichiers",
+    "Recherches",
+    "Organisation",
+    "Menage",
+    "Achats",
+    "Administration",
+    "Soin",
+    "Boulot",
+    "Bricolage",
+    "Hobbys",
+    "Slam",
+    "Game_design",
+    "Graphisme",
+    "Articles",
+    "Pyrotechnie",
+    "Jeux_Videos",
+    "Chanson",
+    "Mangas",
+    "Biblio",
+    "Social",
+    "Vente"
   ],
-
-  "devices": ["AnyComputer", "NoDevice", "Pride", "Vanity", "Greed", "Despair"],
-  "places": ["Anywhere", "Maison", "Ville", "Boulot", "HS"],
-  "shares": ["Unshareable", "InPerson", "Shareable", "Depending"],
-  "obligations": ["Actual", "Fancy"],
-
+  "devices": [
+    "AnyComputer",
+    "NoDevice",
+    "Pride",
+    "Vanity",
+    "Greed",
+    "Despair"
+  ],
+  "places": [
+    "Anywhere",
+    "Maison",
+    "Ville",
+    "Boulot",
+    "HS"
+  ],
+  "shares": [
+    "Unshareable",
+    "InPerson",
+    "Shareable",
+    "Depending"
+  ],
+  "obligations": [
+    "Actual",
+    "Fancy"
+  ],
+  "defaults": {
+    "device": "AnyComputer",
+    "place": "Anywhere",
+    "share": "Unshareable",
+    "obligation": "Actual",
+    "priority": ""
+  },
   "priorities": [
-    { "tag": "*p1", "label": "ASAP" },
-    { "tag": "*p2", "label": "Si possible" },
-    { "tag": "*p3", "label": "Peut attendre" },
-    { "tag": "", "label": "Pas le feu au lac" }
+    {
+      "tag": "*p1",
+      "label": "ASAP"
+    },
+    {
+      "tag": "*p2",
+      "label": "Si possible"
+    },
+    {
+      "tag": "*p3",
+      "label": "Peut attendre"
+    },
+    {
+      "tag": "",
+      "label": "Pas le feu au lac"
+    }
   ],
-
-  "labels": ["SuperImportant", "Excluded", "Delayed", "Done"],
-
+  "labels": [
+    "SuperImportant",
+    "Excluded",
+    "Delayed",
+    "Done"
+  ],
   "device_places": {
     "Pride": "Maison",
     "Despair": "Maison",
     "Vanity": "Anywhere",
     "Greed": "Anywhere"
   },
-
   "rules": {
-    "Organisation": { "device": "AnyComputer", "place": "Anywhere", "share": "Shareable" },
-    "Onglets": { "device": "AnyComputer", "place": "Anywhere", "share": "Unshareable", "estimate": "20", "priority": "*p3" },
-    "Scripting": { "device": "Pride", "place": "Maison", "share": "Shareable" },
-    "Recherches": { "share": "Unshareable" },
-    "Articles": { "device": "AnyComputer", "place": "Anywhere", "share": "Unshareable" },
-    "Slam": { "device": "AnyComputer", "place": "Anywhere", "share": "Unshareable" },
-    "Boulot": { "share": "Shareable" },
-    "Administration": { "share": "Shareable" },
-    "Bricolage": { "device": "NoDevice", "place": "Maison", "share": "InPerson" },
-    "Menage": { "device": "NoDevice", "place": "Maison", "share": "InPerson" },
-    "Graphisme": { "device": "Pride" }
+    "Organisation": {
+      "device": "AnyComputer",
+      "place": "Anywhere",
+      "share": "Shareable"
+    },
+    "Onglets": {
+      "device": "AnyComputer",
+      "place": "Anywhere",
+      "share": "Unshareable",
+      "estimate": "20",
+      "priority": "*p3"
+    },
+    "Scripting": {
+      "device": "Pride",
+      "place": "Maison",
+      "share": "Shareable"
+    },
+    "Recherches": {
+      "share": "Unshareable"
+    },
+    "Articles": {
+      "device": "AnyComputer",
+      "place": "Anywhere",
+      "share": "Unshareable"
+    },
+    "Slam": {
+      "device": "AnyComputer",
+      "place": "Anywhere",
+      "share": "Unshareable"
+    },
+    "Boulot": {
+      "share": "Shareable"
+    },
+    "Administration": {
+      "share": "Shareable"
+    },
+    "Bricolage": {
+      "device": "NoDevice",
+      "place": "Maison",
+      "share": "InPerson"
+    },
+    "Menage": {
+      "device": "NoDevice",
+      "place": "Maison",
+      "share": "InPerson"
+    },
+    "Graphisme": {
+      "device": "Pride"
+    }
   }
 }

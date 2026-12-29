@@ -120,14 +120,35 @@ class TagState:
 
     def __init__(self, config):
         self.config = config
+        self.defaults = config.get("defaults", {})
         self.reset()
+
+    def options_for(self, field):
+        """The allowed values of a group, in display order."""
+        if field == "device":
+            return list(self.config["devices"])
+        if field == "place":
+            return list(self.config["places"])
+        if field == "share":
+            return list(self.config["shares"])
+        if field == "obligation":
+            return list(self.config["obligations"])
+        if field == "priority":
+            return [priority["tag"] for priority in self.config["priorities"]]
+        return []
+
+    def default_value(self, field):
+        if field in self.defaults:
+            return str(self.defaults[field])
+        options = self.options_for(field)
+        return options[0] if options else ""
 
     # -- state ------------------------------------------------------------- #
 
     def reset(self):
         self.category = ""
         self.rule = {}
-        self.values = {field: "" for field in FIELDS}
+        self.values = {field: self.default_value(field) for field in FIELDS}
         self.derived = set()      # set by a rule
         self.from_device = set()  # set by the device -> place implication
         self.manual = set()       # set by the user
@@ -153,8 +174,8 @@ class TagState:
                 self.manual.discard(field)
             elif field in self.derived:
                 # Was set by the previous category's rule (or by the device);
-                # drop it so nothing lingers from the older choice.
-                self.values[field] = ""
+                # fall back to the default so nothing lingers from it.
+                self.values[field] = self.default_value(field)
                 self.derived.discard(field)
                 self.from_device.discard(field)
 
@@ -174,7 +195,7 @@ class TagState:
             self.derived.add("place")
             self.from_device.add("place")
         elif "place" in self.from_device:
-            self.values["place"] = ""
+            self.values["place"] = self.default_value("place")
             self.derived.discard("place")
             self.from_device.discard("place")
 
@@ -377,6 +398,7 @@ class TagDialog:
         self.category_search = self._make_search("Filtrer les catégories…")
         self._wire_search(self.category_search, self.category_list,
                           self.config["categories"])
+        self._fill_list(self.category_list, self.config["categories"])
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         _add(page, self.category_search)
         _add(page, self._make_scroller(self.category_list))
@@ -537,23 +559,21 @@ class TagDialog:
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 
+        # Every group always holds a value: no "unset" option, the defaults
+        # from tags.json (or the first entry) are preselected.
         self.device_buttons = self._radio_group(
-            left, "device", [("", "—")] + [(v, v) for v in self.config["devices"]],
-            "Appareil")
+            left, "device", [(v, v) for v in self.config["devices"]], "Appareil")
         self.place_buttons = self._radio_group(
-            left, "place", [("", "—")] + [(v, v) for v in self.config["places"]],
-            "Lieu")
+            left, "place", [(v, v) for v in self.config["places"]], "Lieu")
         self.share_buttons = self._radio_group(
-            left, "share", [("", "—")] + [(v, v) for v in self.config["shares"]],
-            "Partage")
+            left, "share", [(v, v) for v in self.config["shares"]], "Partage")
         self.obligation_buttons = self._radio_group(
             left, "obligation",
-            [("", "—")] + [(v, v) for v in self.config["obligations"]], "Réel")
-
+            [(v, v) for v in self.config["obligations"]], "Réel")
         self.priority_buttons = self._radio_group(
             right, "priority",
-            [("", "—")] + [(p["tag"], p["label"])
-                           for p in self.config["priorities"]], "Priorité")
+            [(p["tag"], p["label"]) for p in self.config["priorities"]],
+            "Priorité")
 
         estimate_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         estimate_label = Gtk.Label(label="Temps", xalign=0)
@@ -687,8 +707,8 @@ class TagDialog:
                                    (self.obligation_buttons, "obligation"),
                                    (self.priority_buttons, "priority")):
                 value = self.state.values.get(field, "")
-                if value not in buttons:
-                    value = ""
+                if value not in buttons:      # e.g. a stale value in tags.json
+                    value = next(iter(buttons))
                 buttons[value].set_active(True)
 
             self.estimate_entry.set_text(self.state.values.get("estimate", ""))
@@ -784,11 +804,19 @@ class TagDialog:
     def save(self):
         mode = self.args.mode
 
+        # Category and time estimate are mandatory; the rest always holds a
+        # value because every group has a default.
         if not self.state.category:
-            # The category dialog could not be skipped before either.
             self.notebook.set_current_page(0)
             self.category_search.grab_focus()
             return
+        # Read the estimate from the widget: it is the one mandatory free-text
+        # field, so what is on screen is what gets saved.
+        estimate = self.estimate_entry.get_text().strip()
+        if not estimate:
+            self.estimate_entry.grab_focus()
+            return
+        self.state.values["estimate"] = estimate
 
         if mode == "similar":
             tagging = self.state.compose()

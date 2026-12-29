@@ -73,7 +73,9 @@ dialogs:
   is involved. Type to filter; the first match is selected for you, so
   "type, Enter, Enter" tags and saves.
 * **Appareil / Lieu / Partage / Réel / Priorité / Temps** — radio groups and one
-  entry, each with a `—` option meaning "leave it out".
+  entry. Apart from the "En plus" extras, **everything is mandatory**: each group
+  always holds a value (its default from `tags.json`, or its first entry) and the
+  window will not save without a category and a time estimate.
 * **En plus** — today, tomorrow, "dans N jours", a note, a reward and the
   `@SuperImportant` / `@Excluded` / `@Delayed` / `@Done` labels, as checkboxes
   and entries instead of a dialog that reopens for every extra.
@@ -89,7 +91,8 @@ Onglets  →  AnyComputer · Anywhere · Unshareable · ~20 · *p3
 The rule is written under the category list and every value it sets stays
 editable. Touch a field and it becomes yours; the hint line then says
 *(modifié à la main)*. `Ctrl+R` re-applies the category rule, discarding manual
-overrides. Picking a device also implies a place (`Pride`/`Despair` → `Maison`,
+overrides — so it only visibly changes something when the current category has a
+rule and one of its values was edited (or came from another category). Picking a device also implies a place (`Pride`/`Despair` → `Maison`,
 `Vanity`/`Greed` → `Anywhere`), unless the rule or you say otherwise.
 
 ### Keys
@@ -132,9 +135,9 @@ environment.
 | `marvinAutoStart`      | `1` — set to `0` to only report a closed app    |
 
 `TagDialog.py` reads `<script dir>/tags.json` (or `--config`): the category list,
-the tag vocabularies, the labels, the `device → place` implications and the
-rules. Adding a category or a rule is one line there, and it is the only place
-those live.
+the tag vocabularies, the labels, the `device → place` implications, the rules,
+and `defaults` — the value each group starts on. Adding a category, a rule or a
+default is one line there, and it is the only place those live.
 
 `AddMangas.sh`: `client`, `createProjects` (set to `0` to stop re-adding the
 project entries), `mangaTags`, and the `mangas` array.
@@ -158,7 +161,8 @@ project entries), `mangaTags`, and the `mangas` array.
 * **The backup folder is out of the picture.** The project list comes from the
   app itself through `marvin list`, so there is no `jq`, no `xz`, no decompressed
   archive lying around, and no stale list.
-* **`tags.json` is the single source of truth** for the vocabulary and the rules.
+* **`tags.json` is the single source of truth** for the vocabulary, the defaults
+  and the rules.
 * **`#category` is resolved by Marvin, not by us.** Names with spaces are quoted
   (`#"Album photo"`), which is the documented form; nothing is rewritten.
 * **Nothing is written outside Marvin**: no counters, no cache, no lock file.
