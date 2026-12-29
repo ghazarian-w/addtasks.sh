@@ -110,9 +110,9 @@ lines that went through.
 
 ### Exit status
 
-`0` success; `1` when the desktop app does not come up, when `marvin` or
-`python3` is missing, when the list file is missing, or when at least one item
-could not be added; `2` bad usage.
+`0` success; `1` when `marvin` or `python3` is missing, when the list file is
+missing, or when at least one item could not be added; `2` bad usage. A closed
+desktop app is reported but does not fail the run.
 
 ## Configuration
 
@@ -125,8 +125,9 @@ environment.
 | Variable               | Default                                        |
 | ---------------------- | ---------------------------------------------- |
 | `list_file`            | `~/Sync/Notes/Organisation/todo_list.md`        |
-| `marvinServerUrl`      | `http://127.0.0.1:12082`                        |
+| `marvinServerUrl`      | empty — the host:port from `~/.config/marvin-cli.json`, else `localhost:12082` |
 | `marvinAppCommand`     | `amazingmarvin`                                 |
+| `marvinServerGrace`    | `3` — seconds to wait when the app is already open |
 | `marvinStartupTimeout` | `30` — seconds to wait after launching the app  |
 | `marvinAutoStart`      | `1` — set to `0` to only report a closed app    |
 
@@ -138,14 +139,22 @@ those live.
 `AddMangas.sh`: `client`, `createProjects` (set to `0` to stop re-adding the
 project entries), `mangaTags`, and the `mangas` array.
 
-`AddtaskSlam.sh`: `marvinServerUrl`, `marvinAppCommand`, `marvinStartupTimeout`,
-`marvinAutoStart`.
+`AddtaskSlam.sh`: `marvinServerUrl`, `marvinAppCommand`, `marvinServerGrace`,
+`marvinStartupTimeout`, `marvinAutoStart`.
 
 ## Notes / design decisions
 
-* **The app is the server.** Each script checks the desktop app's local API port
-  (`/dev/tcp`, ~40 ms when the app is open) instead of pinging the internet, and
-  launches `amazingmarvin` when nothing answers.
+* **The app is the server.** Each script checks the desktop app's local API
+  server instead of pinging the internet, at the same host and port the CLI uses
+  (read from `~/.config/marvin-cli.json`, `localhost:12082` by default). The
+  probe is a Python `socket.create_connection`, so a server bound to `::1` is
+  found just as well as one bound to `127.0.0.1` — a `127.0.0.1`-only probe
+  reports a running app as closed.
+* **The check never blocks.** If the app is open but its API server is off, the
+  script says so (and where to switch it on) and carries
+  on: the CLI falls back to the public API, and `marvin add` is the real test.
+  The app is only launched when its process is not running at all, so a closed
+  *server* never restarts an open app.
 * **The backup folder is out of the picture.** The project list comes from the
   app itself through `marvin list`, so there is no `jq`, no `xz`, no decompressed
   archive lying around, and no stale list.
