@@ -12,9 +12,9 @@ export timerLog="$RFo/timers.log"
 export reserveCount="$SFo/reservecount"
 
 ###Marvin
-export list_file="/home/$USER/Sync/Notes/Organisation/todo_list.md"
+export list_file="$HOME/Sync/Notes/Organisation/todo_list.md"
 
-export archiveMarvinFolder="/home/$USER/Documents/AmazingMarvinBackups"
+export archiveMarvinFolder="$HOME/Documents/AmazingMarvinBackups"
 
 
 ###Timers shorthand variables
