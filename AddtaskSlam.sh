@@ -1,33 +1,78 @@
-#!/bin/bash
+#!/usr/bin/env bash
+#
+# Adds the two recurring Slam sessions: the zone Slam on the 3rd Wednesday of the
+# month and the Lab' on the 2nd Sunday. Dates that already passed this month roll
+# over to next month instead of being added in the past.
 
-# Function to get the date of a specific day of the week
-get_date_of_day() {
-    local day_number=$1
-    local day_name=$2
+set -uo pipefail
 
-    # Get the current month and year
-    local current_month=$(date +%m)
-    local current_year=$(date +%Y)
+scriptDir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=SharedFunctions
+source "$scriptDir/SharedFunctions"
 
-    # Get the first day of the month
-    local first_day=$(date -d "${current_year}-${current_month}-01" +%u)
-
-    # Calculate the day of the week of the desired day
-    local target_day=$(( ((day_number - 1) * 7 + (7 + $(date -d "Sun,Mon,Tue,Wed,Thu,Fri,Sat" --date="$day_name" +%u) - first_day) % 7) + 1))
-
-    # Get the date of the desired day
-    local target_date=$(date -d "${current_year}-${current_month}-01 +$((target_day - 1)) days" +%Y-%m-%d)
-
-    echo $target_date
+# Weekday number as used by `date +%u` (Monday = 1 .. Sunday = 7). Spelled out
+# so the result does not depend on the locale or on date's fuzzy parsing, which
+# is what `date -d "Sun,Mon,Tue,..." --date="$day_name"` was doing.
+weekday_number() {
+    case ${1,,} in
+        mon | monday) printf '1\n' ;;
+        tue | tuesday) printf '2\n' ;;
+        wed | wednesday) printf '3\n' ;;
+        thu | thursday) printf '4\n' ;;
+        fri | friday) printf '5\n' ;;
+        sat | saturday) printf '6\n' ;;
+        sun | sunday) printf '7\n' ;;
+        *) return 1 ;;
+    esac
 }
 
-zone=$(get_date_of_day 3 Wednesday)
-lab=$(get_date_of_day 2 Sunday)
+# nth_weekday_in_month <n> <weekday> <YYYY-MM> — the n-th weekday of that month.
+nth_weekday_in_month() {
+    local n=$1 weekday=$2 month=$3
+    local want first_dow offset
 
-check_internet
+    want=$(weekday_number "$weekday") || return 1
+    first_dow=$(date -d "$month-01" +%u) || return 1
+    # Days from the 1st to the first matching weekday, then (n-1) whole weeks.
+    offset=$(( (want - first_dow + 7) % 7 + (n - 1) * 7 ))
 
-if $connected; then
-    marvin add "Aller à la zone Slam #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$zone"
-    marvin add "Aller au Lab' #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$lab"
-fi
+    date -d "$month-01 +$offset days" +%Y-%m-%d
+}
 
+# nth_weekday <n> <weekday> — the n-th weekday of the current month, rolled
+# forward to the next month while that date is already in the past.
+nth_weekday() {
+    local n=$1 weekday=$2
+    local today month candidate
+
+    today=$(date +%Y-%m-%d)
+    month=$(date +%Y-%m)
+
+    for _ in 1 2 3; do
+        candidate=$(nth_weekday_in_month "$n" "$weekday" "$month") || return 1
+        if [[ ! $candidate < $today ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+        month=$(date -d "$month-01 +1 month" +%Y-%m) || return 1
+    done
+    return 1
+}
+
+main() {
+    local zone lab
+
+    zone=$(nth_weekday 3 Wednesday) || { printf 'Could not compute the zone Slam date.\n' >&2; return 1; }
+    lab=$(nth_weekday 2 Sunday) || { printf "Could not compute the Lab' date.\n" >&2; return 1; }
+
+    check_internet || exit 1
+
+    local failed=0
+    marvin add "Aller à la zone Slam #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$zone" ||
+        { printf 'Failed to add the zone Slam task.\n' >&2; failed=1; }
+    marvin add "Aller au Lab' #Slam @NoDevice @Ville @Unshareable ~180 *p1 +$lab" ||
+        { printf "Failed to add the Lab' task.\n" >&2; failed=1; }
+    (( failed == 0 ))
+}
+
+main "$@"
