@@ -104,12 +104,7 @@ environment.
 | --------------------- | -------------------------------------------- |
 | `list_file`           | `~/Sync/Notes/Organisation/todo_list.md`      |
 | `archiveMarvinFolder` | `~/Documents/AmazingMarvinBackups`            |
-| `tempCount`           | `~/.local/state/addtasks/tempcount`           |
 | `connectivityUrl`     | `https://duckduckgo.com/`                     |
-
-`tempCount` is the counter file the separate timer script reads to award earned
-time; `Addtask.sh` only ever appends to it, so point it at whatever your timer
-uses.
 
 `AddMangas.sh`: `client`, `createProjects` (set to `0` to stop re-adding the
 project entries), `mangaTags`, and the `mangas` array.
@@ -125,9 +120,8 @@ project entries), `mangaTags`, and the `mangas` array.
   picked, so the common paths stay fast.
 * **Once a date has passed, the Slam sessions move to the next month**, so a run
   late in the month no longer schedules tasks in the past.
-* **The timer is only credited for tasks Marvin actually accepted** (`marvin add`
-  exit status), and the counter is read from disk each time instead of being
-  cached at startup.
+* **No state outside Marvin.** The scripts read one backup and write nothing:
+  no counters, no cache, no lock file, and no hook into the timer.
 * **The connectivity check returns an exit status** (`check_internet || exit 1`)
   rather than setting a variable that was silently true when empty.
 * Input is not validated: the estimates, notes and day counts are typed by hand

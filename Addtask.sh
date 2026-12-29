@@ -14,12 +14,6 @@ set -uo pipefail
 : "${archiveMarvinFolder:=$HOME/Documents/AmazingMarvinBackups}"
 # Probed by check_internet.
 : "${connectivityUrl:=https://duckduckgo.com/}"
-# Counter file the timer reads to award earned time. Points are added here, the
-# timer itself lives elsewhere.
-: "${tempCount:=$HOME/.local/state/addtasks/tempcount}"
-
-# Points credited per task actually created.
-readonly scoreTask=60
 # Pause between additions when reusing one set of tags for a whole list.
 readonly sleepBetweenTasks=2
 
@@ -114,15 +108,6 @@ check_internet() {
     return 1
 }
 
-# Credits points to the timer's counter, read from disk every time.
-addToTemp() {
-    local points=0
-    [[ -r $tempCount ]] && points=$(<"$tempCount")
-    [[ $points =~ ^-?[0-9]+$ ]] || points=0
-    mkdir -p -- "$(dirname -- "$tempCount")" 2>/dev/null || true
-    printf '%s\n' "$(( points + ${1:-0} ))" >"$tempCount"
-}
-
 # Feeds a substitution into $categoryRules. Fields left empty keep whatever the
 # prompts already collected.
 apply_category_rules() {
@@ -189,12 +174,9 @@ extractJson() {
         "${#projects[@]}" "$(basename -- "$backup")" >&2
 }
 
-# Adds a task and credits the timer only when marvin actually accepted it.
+# Reports what marvin refused instead of failing silently.
 add_task() {
-    if marvin add "$1"; then
-        addToTemp "$scoreTask"
-        return 0
-    fi
+    marvin add "$1" && return 0
     printf 'Failed to add: %s\n' "$1" >&2
     return 1
 }
@@ -403,12 +385,9 @@ processProject() {
     taskname=$(zenity --title "Nom de tâche" --entry --text "Le projet apparaitra dans Marvin.")
     abort_if_cancelled "$taskname"
     tag_current
-    if marvin add project "$taskname $tagging"; then
-        addToTemp "$scoreTask"
-    else
-        printf 'Failed to add project: %s\n' "$taskname" >&2
-        return 1
-    fi
+    marvin add project "$taskname $tagging" && return 0
+    printf 'Failed to add project: %s\n' "$taskname" >&2
+    return 1
 }
 
 ### Entry point ###############################################################
