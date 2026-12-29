@@ -63,10 +63,6 @@ ensure_marvin_running() {
 
     printf 'Marvin did not answer on %s after %ss.\n' \
         "$marvinServerUrl" "$marvinStartupTimeout" >&2
-    command -v zenity >/dev/null 2>&1 &&
-        zenity --warning \
-            --text="Amazing Marvin did not start. Open the app and try again." \
-            >/dev/null 2>&1
     return 1
 }
 

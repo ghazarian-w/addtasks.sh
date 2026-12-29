@@ -1,19 +1,20 @@
-# required.txt — external programs this suite calls.
-# The Marvin desktop app must be running (the scripts start it if it is not) and
-# its local API server enabled in the app's API settings, default port 12082.
-# One command per line; everything after a "#" is a comment.
-# Distro package names (Debian/Ubuntu) are given where they differ.
+# required.txt — what this suite needs.
+# One item per line; everything after a "#" is a comment.
+# The Marvin desktop app must be running (Addtask.sh starts it when it is not)
+# with its local API server enabled in the app's API settings, port 12082 by
+# default, because that is what the CLI talks to.
 
-# --- required ---------------------------------------------------------------
-bash           # 4 or newer: arrays, associative arrays, readarray
-marvin         # the Amazing Marvin CLI (marvin-cli), on PATH
-amazingmarvin  # the Marvin desktop app launcher, on PATH
-zenity         # every dialog
-jq             # reads the project list out of the Marvin backup
-xz             # decompresses the newest Marvin backup (package: xz-utils)
+# --- commands ---------------------------------------------------------------
+bash            # 4 or newer: arrays, associative arrays, process substitution
+marvin          # the Amazing Marvin CLI (marvin-cli), on PATH
+amazingmarvin   # the Marvin desktop app launcher, on PATH
+python3         # runs TagDialog.py (3.8 or newer)
 
-# --- required for "Addtask.sh -s" (add the current text selection) ----------
-# One of these is enough:
+# --- python / GTK libraries (Debian/Ubuntu package names) --------------------
+python3-gi      # PyGObject
+gir1.2-gtk-3.0  # GTK 3 bindings — or gir1.2-gtk-4.0 if your desktop is GTK 4
+
+# --- one clipboard tool, required for "Addtask.sh -s" ------------------------
 xsel
-wl-paste       # package: wl-clipboard, required on Wayland
+wl-paste        # package: wl-clipboard, for Wayland
 xclip
